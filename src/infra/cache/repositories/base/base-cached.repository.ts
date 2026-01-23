@@ -1,26 +1,21 @@
-import Redis from 'ioredis'
+import { RedisCacheService } from '@/infra/cache/redis-cache.service'
 
 export abstract class BaseCachedRepository {
-  constructor (protected readonly redis: Redis) {}
+  constructor (protected readonly cacheService: RedisCacheService) {}
 
   protected async getFromCache<T> (key: string): Promise<T | null> {
-    const cached = await this.redis.get(key)
-    if (!cached) return null
-    return JSON.parse(cached)
+    return this.cacheService.get<T>(key)
   }
 
-  protected async setCache<T> (key: string, value: T, ttl: number): Promise<void> {
-    await this.redis.set(key, JSON.stringify(value), 'EX', ttl)
+  protected async setCache<T> (key: string, value: T, ttlSeconds: number): Promise<void> {
+    await this.cacheService.set(key, value, ttlSeconds)
   }
 
-  protected async deleteCache (key: string): Promise<void> {
-    await this.redis.del(key)
+  protected async invalidateCache (key: string): Promise<void> {
+    await this.cacheService.delete(key)
   }
 
-  protected async deleteCacheByPattern (pattern: string): Promise<void> {
-    const keys = await this.redis.keys(pattern)
-    if (keys.length > 0) {
-      await this.redis.del(...keys)
-    }
+  protected async invalidateCachePattern (pattern: string): Promise<void> {
+    await this.cacheService.deletePattern(pattern)
   }
 }
