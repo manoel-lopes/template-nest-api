@@ -1,7 +1,7 @@
 import 'reflect-metadata'
 import { DataSource, DataSourceOptions } from 'typeorm'
 
-function getDatabaseUrl (): string {
+function getDatabaseUrl () {
   const databaseUrl = process.env.DATABASE_URL
   if (databaseUrl?.startsWith('postgresql://')) {
     return databaseUrl

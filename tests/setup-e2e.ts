@@ -1,8 +1,8 @@
 import { execSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { Logger } from '@nestjs/common'
 import { config } from 'dotenv'
 import { DataSource } from 'typeorm'
+import { Logger } from '@nestjs/common'
 import { User } from '@/domain/enterprise/entities/user/user.entity'
 
 Logger.overrideLogger(false)
@@ -17,7 +17,7 @@ process.on('unhandledRejection', (reason) => {
   throw reason
 })
 
-function getBaseDatabaseUrl (): string {
+function getBaseDatabaseUrl () {
   const databaseUrl = process.env.DATABASE_URL
   if (databaseUrl?.startsWith('postgresql://')) {
     return databaseUrl

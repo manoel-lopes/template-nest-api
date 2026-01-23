@@ -60,15 +60,15 @@ export class CachedUsersRepository extends BaseCachedRepository implements Users
     return user
   }
 
-  private getUserCacheKey (id: string): string {
+  private getUserCacheKey (id: string) {
     return `user:${id}`
   }
 
-  private getUserByEmailCacheKey (email: string): string {
+  private getUserByEmailCacheKey (email: string) {
     return `user:email:${email}`
   }
 
-  private getUsersListCachePattern (): string {
+  private getUsersListCachePattern () {
     return 'users:list:*'
   }
 }
