@@ -9,7 +9,7 @@ export const TypeOrmUsersRepositoryToken = Symbol('TypeOrmUsersRepositoryToken')
 @Injectable()
 export class CachedUsersRepository extends BaseCachedRepository implements UsersRepository {
   private readonly userIdToEmail = new Map<string, string>()
-  privste re
+  private readonly USER_TTL = 60 * 60
 
   constructor (
     protected readonly cacheService: RedisCacheService,
@@ -23,8 +23,8 @@ export class CachedUsersRepository extends BaseCachedRepository implements Users
     const user = await this.usersRepository.create(props)
     this.userIdToEmail.set(user.id, user.email)
     await Promise.all([
-      this.setCache(this.getUserCacheKey(user.id), user, CacheTTL.USER),
-      this.setCache(this.getUserByEmailCacheKey(user.email), user, CacheTTL.USER),
+      this.setCache(this.getUserCacheKey(user.id), user, this.USER_TTL),
+      this.setCache(this.getUserByEmailCacheKey(user.email), user, this.USER_TTL),
       this.invalidateCachePattern(this.getUsersListCachePattern()),
     ])
     return user
@@ -40,7 +40,7 @@ export class CachedUsersRepository extends BaseCachedRepository implements Users
     const user = await this.usersRepository.findById(userId)
     if (user) {
       this.userIdToEmail.set(user.id, user.email)
-      await this.setCache(cacheKey, user, CacheTTL.USER)
+      await this.setCache(cacheKey, user, this.USER_TTL)
     }
     return user
   }
@@ -55,7 +55,7 @@ export class CachedUsersRepository extends BaseCachedRepository implements Users
     const user = await this.usersRepository.findByEmail(email)
     if (user) {
       this.userIdToEmail.set(user.id, user.email)
-      await this.setCache(cacheKey, user, CacheTTL.USER)
+      await this.setCache(cacheKey, user, this.USER_TTL)
     }
     return user
   }
