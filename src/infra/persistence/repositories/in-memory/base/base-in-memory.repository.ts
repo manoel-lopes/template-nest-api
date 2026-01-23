@@ -1,8 +1,6 @@
-import { randomUUID } from 'node:crypto'
 import type { PaginatedItems } from '@/core/domain/application/paginated-items'
 import type { PaginationParams } from '@/core/domain/application/pagination-params'
-import type { Entity } from '@/core/domain/entity'
-import type { Props } from '@/shared/types/props'
+import type { BaseEntity } from '@/domain/enterprise/entities/base/base.entity'
 
 export type FindManyItemsByParams<Item> = {
   where: {
@@ -11,26 +9,20 @@ export type FindManyItemsByParams<Item> = {
   params: PaginationParams
 }
 
-export abstract class BaseInMemoryRepository<Item extends Entity> {
+export abstract class BaseInMemoryRepository<Item extends BaseEntity> {
   protected items: Item[] = []
 
-  async create (data: Props<Item>): Promise<Item> {
-    const baseProps = {
-      id: randomUUID(),
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    }
-    const item: Item = Object.assign(Object.create(null), baseProps, data)
+  async save (item: Item): Promise<void> {
     this.items.push(item)
-    return item
   }
 
   async findById (id: string): Promise<Item | null> {
     return this.items.find((item) => item.id === id) ?? null
   }
 
-  async delete (id: string): Promise<void> {
-    this.items = this.items.filter((item) => item.id !== id)
+  async delete (id: string | string[]): Promise<void> {
+    const ids = Array.isArray(id) ? id : [id]
+    this.items = this.items.filter((item) => !ids.includes(item.id))
   }
 
   protected async findManyItems ({
@@ -59,7 +51,7 @@ export abstract class BaseInMemoryRepository<Item extends Entity> {
     }
   }
 
-  protected paginate<T extends Entity>({
+  protected paginate<T extends BaseEntity>({
     items,
     page = 1,
     pageSize = 10,
@@ -82,18 +74,16 @@ export abstract class BaseInMemoryRepository<Item extends Entity> {
     return this.items.find((item) => item[key] === value) ?? null
   }
 
-  protected async deleteOneBy<Value>(key: keyof Item, value: Value): Promise<void> {
-    this.items = this.items.filter((item) => item[key] !== value)
+  protected async deleteManyBy<Value>(key: keyof Item, value: Value | Value[]): Promise<void> {
+    const values = Array.isArray(value) ? value : [value]
+    this.items = this.items.filter((item) => !values.includes(item[key] as Value))
   }
 
-  async updateOne<UpdateData extends Record<string, unknown>>(updateData: {
-    entityId: string
-    data: UpdateData
-  }): Promise<Item> {
-    const { entityId, data } = updateData
-    const index = this.items.findIndex((item) => item.id === entityId)
+  async updateOne (data: { id: string } & Record<string, unknown>): Promise<Item> {
+    const { id, ...updateData } = data
+    const index = this.items.findIndex((item) => item.id === id)
     const item = this.items[index]
-    const cleanedData = this.cleanData(data)
+    const cleanedData = this.cleanData(updateData)
     const updatedItem = { ...item, ...cleanedData, updatedAt: new Date() }
     this.items[index] = updatedItem
     return updatedItem
@@ -113,7 +103,7 @@ export abstract class BaseInMemoryRepository<Item extends Entity> {
     })
   }
 
-  private sortItems<T extends Entity>(items: T[], order: 'asc' | 'desc'): T[] {
+  private sortItems<T extends BaseEntity>(items: T[], order: 'asc' | 'desc'): T[] {
     return items.sort((a, b) =>
       order === 'asc' ? a.createdAt.getTime() - b.createdAt.getTime() : b.createdAt.getTime() - a.createdAt.getTime()
     )
