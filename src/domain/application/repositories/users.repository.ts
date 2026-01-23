@@ -1,4 +1,4 @@
-import type { User, UserProps } from '@/domain/enterprise/entities/user.entity'
+import type { User, UserProps } from '@/domain/enterprise/entities/user/user.entity'
 
 export type UsersRepository = {
   create(user: UserProps): Promise<User>

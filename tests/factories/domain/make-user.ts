@@ -1,4 +1,4 @@
-import type { UserProps } from '@/domain/enterprise/entities/user.entity'
+import type { UserProps } from '@/domain/enterprise/entities/user/user.entity'
 import { faker } from '@faker-js/faker'
 
 export function makeUserData (override: Partial<UserProps> = {}): UserProps {
