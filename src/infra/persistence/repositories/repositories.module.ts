@@ -3,12 +3,17 @@ import { TypeOrmModule } from '@nestjs/typeorm'
 import { EntityClassOrSchema } from '@nestjs/typeorm/dist/interfaces/entity-class-or-schema.type'
 import { UsersRepository } from '@/domain/application/repositories/users.repository'
 import { CacheModule } from '@/infra/cache/cache.module'
+import {
+  CachedUsersRepository,
+  TypeOrmUsersRepositoryToken,
+} from '@/infra/cache/repositories/cached-users.repository'
 import { EnvService } from '@/infra/env/env.service'
 import { User } from '@/domain/enterprise/entities/user/user.entity'
 import { TypeOrmUsersRepository } from './typeorm/typeorm-users.repository'
 
-const extractSchemaFromUrl = (url: string) => new URL(url).searchParams.get('schema') || ''
 const entities: EntityClassOrSchema[] = [User]
+const isCacheEnabled = (envService: EnvService) => envService.get('NODE_ENV') !== 'test'
+const extractSchemaFromUrl = (url: string) => new URL(url).searchParams.get('schema') || ''
 
 @Global()
 @Module({
@@ -32,7 +37,15 @@ const entities: EntityClassOrSchema[] = [User]
     TypeOrmModule.forFeature(entities),
   ],
   providers: [
-    { provide: UsersRepository, useClass: TypeOrmUsersRepository },
+    { provide: TypeOrmUsersRepositoryToken, useClass: TypeOrmUsersRepository },
+    TypeOrmUsersRepository,
+    CachedUsersRepository,
+    {
+      provide: UsersRepository,
+      useFactory: (envService: EnvService, cached: CachedUsersRepository, typeorm: TypeOrmUsersRepository) =>
+        isCacheEnabled(envService) ? cached : typeorm,
+      inject: [EnvService, CachedUsersRepository, TypeOrmUsersRepository],
+    },
   ],
   exports: [UsersRepository],
 })
