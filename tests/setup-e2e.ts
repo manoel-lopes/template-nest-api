@@ -2,8 +2,8 @@ import { execSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { Logger } from '@nestjs/common'
 import { config } from 'dotenv'
-import { PrismaPg } from '@prisma/adapter-pg'
-import { PrismaClient } from '@prisma/client'
+import { DataSource } from 'typeorm'
+import { User } from '@/domain/enterprise/entities/user/user.entity'
 
 Logger.overrideLogger(false)
 
@@ -37,26 +37,41 @@ function generateUniqueDatabaseURL (schemaId: string) {
   return url.toString()
 }
 
-function createPrismaClient (connectionString: string): PrismaClient {
-  const adapter = new PrismaPg({ connectionString })
-  return new PrismaClient({ adapter })
+function createDataSource (connectionString: string, schema: string): DataSource {
+  return new DataSource({
+    type: 'postgres',
+    url: connectionString,
+    schema,
+    entities: [User],
+    synchronize: false,
+    logging: false,
+  })
 }
 
 let schemaId: string
-let prisma: PrismaClient
+let dataSource: DataSource
+
 beforeAll(async () => {
   schemaId = randomUUID()
   const baseDatabaseURL = getBaseDatabaseUrl()
   const databaseURL = generateUniqueDatabaseURL(schemaId)
   process.env.DATABASE_URL = databaseURL
-  const tempPrisma = createPrismaClient(baseDatabaseURL.replace(/\?schema=.*$/, ''))
-  await tempPrisma.$executeRawUnsafe(`CREATE SCHEMA IF NOT EXISTS "${schemaId}"`)
-  await tempPrisma.$disconnect()
-  execSync(`DATABASE_URL="${databaseURL}" pnpm prisma migrate deploy`, { stdio: 'pipe' })
-  prisma = createPrismaClient(databaseURL)
+
+  const tempDataSource = new DataSource({
+    type: 'postgres',
+    url: baseDatabaseURL.replace(/\?schema=.*$/, ''),
+    synchronize: false,
+  })
+  await tempDataSource.initialize()
+  await tempDataSource.query(`CREATE SCHEMA IF NOT EXISTS "${schemaId}"`)
+  await tempDataSource.destroy()
+
+  execSync(`DATABASE_URL="${databaseURL}" pnpm typeorm migration:run`, { stdio: 'pipe' })
+  dataSource = createDataSource(databaseURL, schemaId)
+  await dataSource.initialize()
 })
 
 afterAll(async () => {
-  await prisma.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${schemaId}" CASCADE`)
-  await prisma.$disconnect()
+  await dataSource.query(`DROP SCHEMA IF EXISTS "${schemaId}" CASCADE`)
+  await dataSource.destroy()
 })
